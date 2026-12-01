@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/auth/state/auth_controller.dart';
 import '../features/auth/ui/login_screen.dart';
+import '../features/calls/domain/call_log.dart';
+import '../features/calls/ui/call_details_screen.dart';
 import '../features/calls/ui/follow_ups_screen.dart';
 import '../features/calls/ui/history_screen.dart';
 import '../features/messages/ui/sent_screen.dart';
+import '../features/persons/domain/person.dart';
 import '../features/persons/ui/client_form_screen.dart';
 import '../features/persons/ui/home_screen.dart';
 import '../features/persons/ui/my_clients_screen.dart';
@@ -93,6 +96,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         path: '/clients/new',
         builder: (context, state) => const ClientFormScreen(),
+      ),
+      // After `/clients/new`, so the literal segment is not swallowed by the
+      // parameter. The [Person] travels as `extra`: it came down with My
+      // Clients carrying every field the form reopens, and there is no
+      // `GET /persons/{id}` to rebuild one from — so a cold entry to this
+      // location has nothing to edit, and goes to the list instead of to a
+      // blank form.
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/clients/:id/edit',
+        redirect: (context, state) => state.extra is Person ? null : '/clients',
+        builder: (context, state) =>
+            ClientFormScreen(client: state.extra! as Person),
+      ),
+      // One logged call, over the tabs. The [CallLog] travels as `extra` for
+      // the same reason a [Person] does above: the history row carries every
+      // field the screen shows, and there is no `GET /call-logs/{id}` to
+      // rebuild one from — so a cold entry to this location has nothing to
+      // show, and goes to the history instead of to an empty screen.
+      GoRoute(
+        parentNavigatorKey: _rootKey,
+        path: '/calls/:id',
+        redirect: (context, state) => state.extra is CallLog ? null : '/history',
+        builder: (context, state) =>
+            CallDetailsScreen(call: state.extra! as CallLog),
       ),
     ],
   );

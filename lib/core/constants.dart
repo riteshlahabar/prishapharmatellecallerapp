@@ -34,6 +34,10 @@ class AppConstants {
   /// call *this* telecaller made on that person.
   static const String persons = '/persons';
 
+  /// One client, for the edit form's PATCH. Assignee-only server-side: a
+  /// client this telecaller is not the assigned one of reads as missing.
+  static String person(int id) => '/persons/$id';
+
   /// Shared with the MR app: both fill their product dropdown here.
   static const String products = '/products';
 

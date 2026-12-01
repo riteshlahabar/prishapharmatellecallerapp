@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
 import '../domain/sent_message.dart';
@@ -142,8 +142,7 @@ class _SentTile extends StatelessWidget {
                   ),
                 if (message.sentAt != null)
                   Text(
-                    DateFormat('d MMM, h:mm a')
-                        .format(message.sentAt!.toLocal()),
+                    AppTime.dayClock(message.sentAt!),
                     style: const TextStyle(
                       color: AppTheme.textSecondary,
                       fontSize: 11,

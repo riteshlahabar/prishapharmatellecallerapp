@@ -9,6 +9,11 @@ import '../../calls/domain/call_log.dart';
 ///
 /// `last_call` is the last call **this** telecaller made on that person —
 /// absent entirely if they never rang.
+///
+/// Carries every field the edit form reopens, not only the ones a list row
+/// prints: My Clients is where editing starts, and the row it already has is
+/// the form's initial value — there is no `GET /persons/{id}` to fetch one
+/// back.
 class Person {
   const Person({
     required this.id,
@@ -16,9 +21,12 @@ class Person {
     required this.type,
     required this.typeLabel,
     this.mobile,
+    this.email,
+    this.address,
     this.city,
     this.specialization,
     this.regionName,
+    this.mrId,
     this.mrName,
     this.lastCall,
   });
@@ -28,13 +36,16 @@ class Person {
   final String type;
   final String typeLabel;
   final String? mobile;
+  final String? email;
+  final String? address;
   final String? city;
   final String? specialization;
   final String? regionName;
 
   /// The MR on the other side of this client — whoever added it. Null on a
   /// client an admin left one-sided; a client added from either app always
-  /// has both.
+  /// has both. The id is what the edit form's dropdown reopens on.
+  final int? mrId;
   final String? mrName;
 
   /// Shaped exactly as `/call-logs` returns a call, so one parser serves
@@ -62,9 +73,12 @@ class Person {
       type: json['type'] as String? ?? '',
       typeLabel: json['type_label'] as String? ?? '',
       mobile: json['mobile'] as String?,
+      email: json['email'] as String?,
+      address: json['address'] as String?,
       city: json['city'] as String?,
       specialization: json['specialization'] as String?,
       regionName: (json['region'] as Map?)?['name'] as String?,
+      mrId: ((json['assigned_mr'] as Map?)?['id'] as num?)?.toInt(),
       mrName: (json['assigned_mr'] as Map?)?['name'] as String?,
       lastCall: call == null ? null : CallLog.fromJson(call),
     );

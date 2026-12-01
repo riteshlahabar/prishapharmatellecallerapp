@@ -69,11 +69,23 @@ class CallsRepository {
   }
 
   /// Amends a call. Another caller's log is 404, not 403.
+  ///
+  /// Only the keys sent are touched, which is the whole contract of the
+  /// PATCH: `person_id` is not amendable at all, and an absent key means
+  /// "leave it alone" rather than "clear it". Two of them need care:
+  ///
+  /// - `products` sent empty **clears** the lines, which is what the sheet
+  ///   means when the caller removes every row. Pass null to leave them.
+  /// - `follow_up_at` must be future-dated or the server answers 422, so the
+  ///   sheet validates it before it gets here. It is pointless on a status
+  ///   that does not take a call-back — the server clears the date itself
+  ///   when the outcome moves off `callback`.
   Future<CallLog> update({
     required int id,
     CallStatus? status,
     String? notes,
     DateTime? followUpAt,
+    List<ProductLineInput>? products,
   }) async {
     final envelope = await _api.patch(
       AppConstants.callLog(id),
@@ -82,6 +94,8 @@ class CallsRepository {
         'notes': ?notes,
         if (status != null && status.needsFollowUp && followUpAt != null)
           'follow_up_at': _wire(followUpAt),
+        if (products != null)
+          'products': [for (final line in products) line.toJson()],
       },
     );
 
@@ -98,6 +112,10 @@ class CallsRepository {
 
   /// The server wants a date-time it can compare against "now"; it must be
   /// in the future or the call is rejected.
-  String _wire(DateTime at) =>
-      at.toUtc().toIso8601String().replaceFirst('T', ' ').substring(0, 19);
+  ///
+  /// It goes as an instant carrying its offset (`Z`), the same shape the MR
+  /// app sends its device clocks in: the CRM runs in IST and parses a
+  /// date-time with no zone *as* IST, so a bare "2026-11-26 09:30:00" meant
+  /// as UTC would be stored and shown 5h30 early.
+  String _wire(DateTime at) => at.toUtc().toIso8601String();
 }

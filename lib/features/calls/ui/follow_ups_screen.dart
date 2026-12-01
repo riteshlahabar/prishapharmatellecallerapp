@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
@@ -151,8 +151,7 @@ class _FollowUpTileState extends ConsumerState<_FollowUpTile> {
                   child: Text(
                     call.followUpAt == null
                         ? '—'
-                        : DateFormat('EEE d MMM, h:mm a')
-                              .format(call.followUpAt!.toLocal()),
+                        : AppTime.weekdayClock(call.followUpAt!),
                     style: const TextStyle(
                       color: AppTheme.textSecondary,
                       fontSize: 12,

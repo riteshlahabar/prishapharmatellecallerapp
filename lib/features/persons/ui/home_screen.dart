@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_theme.dart';
+import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
@@ -251,12 +251,12 @@ class _LastCall extends StatelessWidget {
         _Pill(text: last.statusLabel, colour: _statusColour(last)),
         if (last.calledAt != null)
           Text(
-            DateFormat('d MMM, h:mm a').format(last.calledAt!.toLocal()),
+            AppTime.dayClock(last.calledAt!),
             style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
           ),
         if (last.followUpOpen && last.followUpAt != null)
           Text(
-            'call back ${DateFormat('d MMM').format(last.followUpAt!.toLocal())}',
+            'call back ${AppTime.day(last.followUpAt!)}',
             style: TextStyle(
               color: last.followUpDue
                   ? AppTheme.warning

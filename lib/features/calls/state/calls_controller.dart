@@ -72,6 +72,31 @@ class CallActions {
     return call;
   }
 
+  /// Corrects a call already logged. The outcome, the notes, the call-back
+  /// and the lines are all amendable; who was rung is not, so there is no
+  /// `personId` here — the server refuses one.
+  Future<CallLog> amend({
+    required int id,
+    required CallStatus status,
+    String? notes,
+    DateTime? followUpAt,
+    List<ProductLineInput>? products,
+  }) async {
+    final call = await _ref
+        .read(callsRepositoryProvider)
+        .update(
+          id: id,
+          status: status,
+          notes: notes,
+          followUpAt: followUpAt,
+          products: products,
+        );
+
+    _refreshAll();
+
+    return call;
+  }
+
   Future<CallLog> completeFollowUp(int id) async {
     final call = await _ref.read(callsRepositoryProvider).completeFollowUp(id);
 

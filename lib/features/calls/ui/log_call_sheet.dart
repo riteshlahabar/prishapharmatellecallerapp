@@ -1,14 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/api/api_failure.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../messages/ui/send_message_sheet.dart';
 import '../../persons/domain/person.dart';
 import '../../products/domain/product.dart';
 import '../../products/ui/product_lines_field.dart';
+import '../domain/call_log.dart';
 import '../domain/call_status.dart';
 import '../state/calls_controller.dart';
 
@@ -18,20 +19,46 @@ Future<void> showLogCallSheet(BuildContext context, {required Person person}) {
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (context) => _LogCallSheet(person: person),
+    builder: (context) => _CallSheet(person: person),
   );
 }
 
-class _LogCallSheet extends ConsumerStatefulWidget {
-  const _LogCallSheet({required this.person});
-
-  final Person person;
-
-  @override
-  ConsumerState<_LogCallSheet> createState() => _LogCallSheetState();
+/// Corrects a call already logged — the same fields, opened on what was
+/// filed. Resolves `true` when the amendment saved, so a screen holding the
+/// old copy knows it is now stale.
+///
+/// Who was rung is not offered: the server refuses to re-point a call, and
+/// logging it again against the right person is the honest fix.
+Future<bool?> showAmendCallSheet(
+  BuildContext context, {
+  required CallLog call,
+}) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => _CallSheet(call: call),
+  );
 }
 
-class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
+/// One sheet, two jobs: a new call when [person] is given, an amendment when
+/// [call] is. The fields are the same either way, which is why they are not
+/// written out twice.
+class _CallSheet extends ConsumerStatefulWidget {
+  const _CallSheet({this.person, this.call})
+    : assert(
+        (person == null) != (call == null),
+        'A sheet logs a new call or amends one, never both or neither.',
+      );
+
+  final Person? person;
+  final CallLog? call;
+
+  @override
+  ConsumerState<_CallSheet> createState() => _CallSheetState();
+}
+
+class _CallSheetState extends ConsumerState<_CallSheet> {
   final _notes = TextEditingController();
 
   CallStatus? _status;
@@ -39,6 +66,39 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
   DateTime? _followUpAt;
   bool _busy = false;
   Map<String, List<String>> _serverErrors = const {};
+
+  /// Whether [_followUpAt] is a time picked here, rather than the one the
+  /// call came in with. Only a picked time is sent: an untouched one is
+  /// already what the server holds, and re-wiring a server instant through
+  /// the device's zone could move it.
+  bool _followUpPicked = false;
+
+  /// Whether [_products] is known to be the call's real lines yet.
+  ///
+  /// The field publishes its rows once the catalogue has loaded, so until it
+  /// does, an empty [_products] means "not read yet", not "no products" —
+  /// and sending that on an amendment would wipe lines nobody touched. An
+  /// absent key leaves them alone, so silence is the safe default.
+  bool _productsKnown = false;
+
+  CallLog? get _editing => widget.call;
+
+  bool get _isEdit => widget.call != null;
+
+  String get _personName =>
+      widget.person?.name ?? widget.call?.personName ?? 'Unknown client';
+
+  @override
+  void initState() {
+    super.initState();
+
+    final call = widget.call;
+    if (call == null) return;
+
+    _status = call.status;
+    _notes.text = call.notes ?? '';
+    _followUpAt = call.followUpAt;
+  }
 
   @override
   void dispose() {
@@ -75,7 +135,25 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
         time?.hour ?? 10,
         time?.minute ?? 0,
       );
+      _followUpPicked = true;
     });
+  }
+
+  /// The call-back as it should read: a time picked here is shown back
+  /// exactly as it was set, while one that came from the server is an
+  /// instant and goes through IST like every other stamp.
+  String get _followUpLabel => _followUpPicked
+      ? AppTime.pickedWeekdayClock(_followUpAt!)
+      : AppTime.weekdayClock(_followUpAt!);
+
+  /// A promised call-back needs a time that has not already passed. An
+  /// amendment can open on one that has — the call-back was promised for
+  /// last Tuesday — and moving the outcome back onto `callback` then means
+  /// naming a new time, not re-promising the old one.
+  bool get _needsFollowUpTime {
+    final at = _followUpAt;
+
+    return at == null || !at.isAfter(DateTime.now());
   }
 
   Future<void> _save() async {
@@ -89,10 +167,14 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
 
     // The server requires a date on `callback` and refuses one otherwise.
     // Catching it here saves a round trip and explains it in place.
-    if (status.needsFollowUp && _followUpAt == null) {
+    if (status.needsFollowUp && _needsFollowUpTime) {
       setState(
         () => _serverErrors = {
-          'follow_up_at': ['Pick when to call back.'],
+          'follow_up_at': [
+            _followUpAt == null
+                ? 'Pick when to call back.'
+                : 'That call back has passed — pick a new time.',
+          ],
         },
       );
 
@@ -105,10 +187,34 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
     });
 
     try {
+      final editing = _editing;
+
+      if (editing != null) {
+        await ref
+            .read(callActionsProvider)
+            .amend(
+              id: editing.id,
+              status: status,
+              notes: _notes.text,
+              followUpAt: _followUpPicked ? _followUpAt : null,
+              products: _productsKnown ? _products : null,
+            );
+
+        if (!mounted) return;
+        // `true` says it saved: a screen that opened this amendment is
+        // holding the version the server has just replaced.
+        Navigator.of(context).pop(true);
+        showNotice(context, 'Call updated.');
+
+        return;
+      }
+
+      final person = widget.person!;
+
       final call = await ref
           .read(callActionsProvider)
           .log(
-            personId: widget.person.id,
+            personId: person.id,
             status: status,
             notes: _notes.text,
             products: _products,
@@ -124,9 +230,9 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
       if (status == CallStatus.interested || status == CallStatus.converted) {
         await showSendMessageSheet(
           context,
-          person: widget.person,
+          person: person,
           callLogId: call.id,
-          prefillSubject: '${widget.person.name}: ${status.label}',
+          prefillSubject: '${person.name}: ${status.label}',
         );
       }
     } on ApiFailure catch (failure) {
@@ -155,10 +261,17 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Log a call', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              _isEdit ? 'Edit this call' : 'Log a call',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 2),
             Text(
-              widget.person.name,
+              // On an amendment, say what cannot move before they look for
+              // it: the client is fixed once a call is filed.
+              _isEdit
+                  ? '$_personName — who you rang cannot be changed'
+                  : _personName,
               style: const TextStyle(color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 16),
@@ -174,7 +287,10 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
                       _status = status;
                       // Dropping out of `callback` retires the promise with
                       // it, exactly as the server does.
-                      if (!status.needsFollowUp) _followUpAt = null;
+                      if (!status.needsFollowUp) {
+                        _followUpAt = null;
+                        _followUpPicked = false;
+                      }
                     }),
                   ),
               ],
@@ -199,7 +315,7 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
                   child: Text(
                     _followUpAt == null
                         ? 'Pick a date and time'
-                        : DateFormat('EEE d MMM, h:mm a').format(_followUpAt!),
+                        : _followUpLabel,
                   ),
                 ),
               ),
@@ -221,7 +337,13 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
             ProductLinesField(
               subtitle:
                   'Optional — what you talked through, and how many boxes',
-              onChanged: (lines) => _products = lines,
+              initial: [
+                for (final line in _editing?.products ?? const []) line.input,
+              ],
+              onChanged: (lines) {
+                _products = lines;
+                _productsKnown = true;
+              },
             ),
             const SizedBox(height: 14),
             FilledButton(
@@ -235,7 +357,7 @@ class _LogCallSheetState extends ConsumerState<_LogCallSheet> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Save call'),
+                  : Text(_isEdit ? 'Save changes' : 'Save call'),
             ),
           ],
         ),

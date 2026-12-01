@@ -140,6 +140,13 @@ class _MyClientsScreenState extends ConsumerState<MyClientsScreen> {
                         client: person,
                         onDial: () => _dial(person),
                         onLog: () => showLogCallSheet(context, person: person),
+                        // The row travels as `extra`: it came down with the
+                        // list carrying every field the form reopens, and
+                        // there is no endpoint to refetch one client from.
+                        onEdit: () => context.push(
+                          '/clients/${person.id}/edit',
+                          extra: person,
+                        ),
                       );
                     },
                   );
@@ -158,11 +165,13 @@ class _ClientTile extends StatelessWidget {
     required this.client,
     required this.onDial,
     required this.onLog,
+    required this.onEdit,
   });
 
   final Person client;
   final VoidCallback onDial;
   final VoidCallback onLog;
+  final VoidCallback onEdit;
 
   /// A colour per kind, so a long list is scannable before it is read. The
   /// hue is chosen by meaning, never by position in the list.
@@ -248,6 +257,19 @@ class _ClientTile extends StatelessWidget {
                     style: TextButton.styleFrom(foregroundColor: AppTheme.teal),
                     icon: const Icon(Icons.edit_note, size: 20),
                     label: const Text('Log'),
+                  ),
+                ),
+                // Editing is only offered here, not on Home: this list is the
+                // clients that are *this* telecaller's, which is exactly the
+                // set the server lets them correct.
+                Expanded(
+                  child: TextButton.icon(
+                    onPressed: onEdit,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.textSecondary,
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit'),
                   ),
                 ),
               ],

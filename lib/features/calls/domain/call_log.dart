@@ -1,3 +1,4 @@
+import 'call_product_line.dart';
 import 'call_status.dart';
 
 /// A logged call, as `CallLogResource` sends it.
@@ -19,6 +20,7 @@ class CallLog {
     this.personName,
     this.personMobile,
     this.personCity,
+    this.products = const [],
   });
 
   final int id;
@@ -40,6 +42,14 @@ class CallLog {
   final String? personMobile;
   final String? personCity;
 
+  /// What was discussed, priced as it was when the call was logged.
+  ///
+  /// Empty on a call with nothing to record — the normal case — but also on a
+  /// row from an endpoint that did not load the lines. `/call-logs` does load
+  /// them, which is why the history card and its detail screen may show them;
+  /// do not read an empty list as "none were entered" anywhere else.
+  final List<CallProductLine> products;
+
   factory CallLog.fromJson(Map<String, dynamic> json) {
     final person = (json['person'] as Map?)?.cast<String, dynamic>();
 
@@ -50,14 +60,27 @@ class CallLog {
       notes: json['notes'] as String?,
       calledAt: DateTime.tryParse(json['called_at'] as String? ?? ''),
       followUpAt: DateTime.tryParse(json['follow_up_at'] as String? ?? ''),
-      followUpDoneAt:
-          DateTime.tryParse(json['follow_up_done_at'] as String? ?? ''),
+      followUpDoneAt: DateTime.tryParse(
+        json['follow_up_done_at'] as String? ?? '',
+      ),
       followUpOpen: json['follow_up_open'] == true,
       followUpDue: json['follow_up_due'] == true,
       personId: (person?['id'] as num?)?.toInt(),
       personName: person?['name'] as String?,
       personMobile: person?['mobile'] as String?,
       personCity: person?['city'] as String?,
+      products: [
+        for (final line in (json['products'] as List? ?? const []))
+          if (line is Map)
+            CallProductLine.fromJson(line.cast<String, dynamic>()),
+      ],
     );
   }
+
+  /// What the lines came to, added up here rather than taken from a total the
+  /// server does not send.
+  double get productsTotal =>
+      products.fold(0, (sum, line) => sum + line.lineTotal);
+
+  String get productsTotalLabel => '₹${productsTotal.toStringAsFixed(2)}';
 }

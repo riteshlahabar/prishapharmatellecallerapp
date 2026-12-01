@@ -46,8 +46,10 @@ class PersonsRepository {
     return Paginated.from(envelope, Person.fromJson);
   }
 
-  /// Adds a client. This telecaller becomes its telecaller and the chosen MR
-  /// its MR.
+  /// Adds a client. This telecaller becomes its telecaller; the MR is
+  /// optional and left unassigned when none is picked, for an admin to fill
+  /// in later — and with no MR there is no territory, so the client stays
+  /// region-less until one is named.
   ///
   /// `assigned_telecaller_id` is never sent — the server takes it from the
   /// token, the same rule as `telecaller_id` on a call log — and neither is
@@ -58,7 +60,7 @@ class PersonsRepository {
     required String name,
     required String type,
     required String mobile,
-    required int mrId,
+    int? mrId,
     String? email,
     String? city,
     String? address,
@@ -70,7 +72,9 @@ class PersonsRepository {
         'name': name.trim(),
         'type': type,
         'mobile': mobile.trim(),
-        'assigned_mr_id': mrId,
+        // Dropped from the body rather than sent as null when nobody is
+        // picked: the field is optional, and leaving it out says so plainest.
+        'assigned_mr_id': ?mrId,
         if ((email ?? '').trim().isNotEmpty) 'email': email!.trim(),
         if ((city ?? '').trim().isNotEmpty) 'city': city!.trim(),
         if ((address ?? '').trim().isNotEmpty) 'address': address!.trim(),
@@ -81,6 +85,53 @@ class PersonsRepository {
 
     return Person.fromJson(envelope.dataMap);
   }
+
+  /// Corrects a client this telecaller is the assigned one of. A client
+  /// belonging to someone else comes back as missing, not as a 403 — the
+  /// server's clamp is ownership, the same one `mine=1` uses, so every row
+  /// My Clients shows is a row this method can save.
+  ///
+  /// `assigned_telecaller_id` is prohibited here as it is on create: a
+  /// telecaller cannot hand their own client to another one from the phone,
+  /// because it would then drop off the list they are standing in. The MR may
+  /// change, which is the one assignment this app owns.
+  Future<Person> update({
+    required int id,
+    required String name,
+    required String type,
+    required String mobile,
+    int? mrId,
+    String? email,
+    String? city,
+    String? address,
+    String? specialization,
+  }) async {
+    final envelope = await _api.patch(
+      AppConstants.person(id),
+      body: {
+        'name': name.trim(),
+        'type': type,
+        'mobile': mobile.trim(),
+        // Null, not absent: unassigning the MR is a change the form can make,
+        // and an absent key would read as "leave them on it".
+        'assigned_mr_id': mrId,
+        'email': _orNull(email),
+        'city': _orNull(city),
+        'address': _orNull(address),
+        // Only for a kind that keeps one. The server nulls it on the others
+        // anyway, and on an edit that matters: changing a doctor to a medical
+        // store has to take the specialization with it.
+        'specialization': _orNull(specialization),
+      },
+    );
+
+    return Person.fromJson(envelope.dataMap);
+  }
+
+  /// An optional field as the server reads it: trimmed text, or null for
+  /// "there is nothing in this box".
+  static String? _orNull(String? value) =>
+      (value ?? '').trim().isEmpty ? null : value!.trim();
 
   /// The kinds of client the form may offer, straight from the panel's
   /// master. A plain array, not a page.

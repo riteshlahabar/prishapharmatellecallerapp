@@ -21,6 +21,7 @@ import '../state/products_controller.dart';
 class ProductLinesField extends ConsumerStatefulWidget {
   const ProductLinesField({
     required this.onChanged,
+    this.initial = const [],
     this.title = 'Products',
     this.subtitle = 'Optional — what you discussed, and how many boxes',
     super.key,
@@ -29,6 +30,11 @@ class ProductLinesField extends ConsumerStatefulWidget {
   /// Called with the complete, valid lines whenever a row changes. Rows
   /// without a product, or with a quantity below one, are left out.
   final ValueChanged<List<ProductLineInput>> onChanged;
+
+  /// Rows to open with, for a form that is amending something already filed.
+  /// Empty on a new entry — the field starts with no blank row asking to be
+  /// filled. Read once, at first build: the rep owns the rows after that.
+  final List<ProductLineInput> initial;
 
   final String title;
   final String subtitle;
@@ -39,6 +45,11 @@ class ProductLinesField extends ConsumerStatefulWidget {
 
 class _ProductLinesFieldState extends ConsumerState<ProductLinesField> {
   final List<_Row> _rows = [];
+
+  /// Whether [ProductLinesField.initial] has been put on screen yet. It
+  /// cannot happen in `initState`: a row holds a [Product] object, and until
+  /// the catalogue has loaded there is nothing to point one at.
+  bool _seeded = false;
 
   @override
   void dispose() {
@@ -59,6 +70,32 @@ class _ProductLinesFieldState extends ConsumerState<ProductLinesField> {
   void _add() {
     setState(() => _rows.add(_Row()));
     _publish();
+  }
+
+  /// Opens the rows an amendment came in with. Called from build, the first
+  /// time the catalogue is there — so no `setState`, and the parent is told
+  /// on the next frame instead of mid-build.
+  ///
+  /// A line whose product has since left the catalogue is dropped: the
+  /// server would refuse it anyway, and a row the rep cannot see is worse
+  /// than one they can re-add.
+  void _seed(List<Product> products) {
+    _seeded = true;
+
+    final byId = {for (final product in products) product.id: product};
+
+    for (final line in widget.initial) {
+      final product = byId[line.productId];
+      if (product != null) {
+        _rows.add(_Row(product: product, boxQty: line.boxQty));
+      }
+    }
+
+    if (_rows.isEmpty) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _publish();
+    });
   }
 
   void _remove(int index) {
@@ -166,6 +203,8 @@ class _ProductLinesFieldState extends ConsumerState<ProductLinesField> {
   }
 
   Widget _rowsFor(List<Product> products) {
+    if (!_seeded && products.isNotEmpty) _seed(products);
+
     if (products.isEmpty) {
       return const Padding(
         padding: EdgeInsets.only(top: 12),
@@ -253,7 +292,8 @@ class _ProductLinesFieldState extends ConsumerState<ProductLinesField> {
 /// One row's mutable state. The quantity is a controller rather than an int
 /// so a half-typed value ("1" on the way to "12") is never thrown away.
 class _Row {
-  _Row() : qty = TextEditingController(text: '1');
+  _Row({this.product, int boxQty = 1})
+    : qty = TextEditingController(text: '$boxQty');
 
   final TextEditingController qty;
   Product? product;
