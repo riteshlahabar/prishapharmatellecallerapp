@@ -6,6 +6,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../../calls/ui/log_call_sheet.dart';
 import '../domain/person.dart';
 import '../state/persons_controller.dart';
@@ -122,33 +123,23 @@ class _MyClientsScreenState extends ConsumerState<MyClientsScreen> {
                     );
                   }
 
-                  return ListView.separated(
+                  return PagedListView<Person>(
+                    list: page,
+                    onLoadMore: ref.read(myClientsProvider.notifier).loadMore,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                    itemCount: page.items.length + 1,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      if (index == page.items.length) {
-                        return _CountFooter(
-                          shown: page.items.length,
-                          total: page.total,
-                        );
-                      }
-
-                      final person = page.items[index];
-
-                      return _ClientTile(
-                        client: person,
-                        onDial: () => _dial(person),
-                        onLog: () => showLogCallSheet(context, person: person),
-                        // The row travels as `extra`: it came down with the
-                        // list carrying every field the form reopens, and
-                        // there is no endpoint to refetch one client from.
-                        onEdit: () => context.push(
-                          '/clients/${person.id}/edit',
-                          extra: person,
-                        ),
-                      );
-                    },
+                    itemBuilder: (context, person) => _ClientTile(
+                      client: person,
+                      onDial: () => _dial(person),
+                      onLog: () => showLogCallSheet(context, person: person),
+                      // The row travels as `extra`: it came down with the
+                      // list carrying every field the form reopens, and
+                      // there is no endpoint to refetch one client from.
+                      onEdit: () => context.push(
+                        '/clients/${person.id}/edit',
+                        extra: person,
+                      ),
+                    ),
                   );
                 },
               ),
@@ -276,32 +267,6 @@ class _ClientTile extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// How much of the list is on screen.
-///
-/// The server pages at 20 and this screen shows the first page, like every
-/// other list in the app — so when there is more, say so plainly and point
-/// at the search box rather than leaving the telecaller to wonder.
-class _CountFooter extends StatelessWidget {
-  const _CountFooter({required this.shown, required this.total});
-
-  final int shown;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    if (total <= shown) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Text(
-        'Showing $shown of $total. Search to narrow the list.',
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: AppTheme.textSecondary, fontSize: 12),
       ),
     );
   }

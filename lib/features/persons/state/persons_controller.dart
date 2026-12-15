@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_envelope.dart';
+import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/assignee.dart';
 import '../domain/client_type.dart';
@@ -19,15 +20,33 @@ final queueSearchProvider = NotifierProvider<QueueSearch, String>(
   QueueSearch.new,
 );
 
-/// The call queue, re-fetched whenever the search changes.
+/// The call queue, re-fetched from page one whenever the search changes and
+/// grown a page at a time as the telecaller scrolls.
 ///
 /// Logging a call changes a row's `last_call`, so the calls controller
-/// invalidates this provider rather than trying to patch a row in place.
-final queueProvider = FutureProvider<Paginated<Person>>((ref) {
-  final search = ref.watch(queueSearchProvider);
+/// [PagedNotifier.reload]s this list rather than trying to patch a row in
+/// place.
+class Queue extends PagedNotifier<Person> {
+  @override
+  Future<PagedList<Person>> build() {
+    ref.watch(queueSearchProvider);
+    ref.watch(personsRepositoryProvider);
 
-  return ref.watch(personsRepositoryProvider).queue(search: search);
-});
+    return loadFirst();
+  }
+
+  @override
+  Future<Paginated<Person>> fetchPage(int page) => ref
+      .read(personsRepositoryProvider)
+      .queue(page: page, search: ref.read(queueSearchProvider));
+
+  @override
+  Object keyOf(Person item) => item.id;
+}
+
+final queueProvider = AsyncNotifierProvider<Queue, PagedList<Person>>(
+  Queue.new,
+);
 
 /// What the telecaller is searching My Clients for. Its own notifier, not
 /// the queue's: the two screens are separate lists and a search typed into
@@ -44,14 +63,30 @@ final myClientsSearchProvider = NotifierProvider<MyClientsSearch, String>(
 );
 
 /// My Clients: the clients this telecaller is the assigned one of,
-/// re-fetched whenever the search changes.
+/// re-fetched whenever the search changes and paged in as they scroll.
 ///
 /// A different question from [queueProvider] — see `PersonsRepository.mine`.
-final myClientsProvider = FutureProvider<Paginated<Person>>((ref) {
-  final search = ref.watch(myClientsSearchProvider);
+class MyClients extends PagedNotifier<Person> {
+  @override
+  Future<PagedList<Person>> build() {
+    ref.watch(myClientsSearchProvider);
+    ref.watch(personsRepositoryProvider);
 
-  return ref.watch(personsRepositoryProvider).mine(search: search);
-});
+    return loadFirst();
+  }
+
+  @override
+  Future<Paginated<Person>> fetchPage(int page) => ref
+      .read(personsRepositoryProvider)
+      .mine(page: page, search: ref.read(myClientsSearchProvider));
+
+  @override
+  Object keyOf(Person item) => item.id;
+}
+
+final myClientsProvider = AsyncNotifierProvider<MyClients, PagedList<Person>>(
+  MyClients.new,
+);
 
 /// The kinds of client the Add Client form may offer. Loaded from the
 /// panel's master rather than hard-coded, and cached for the session: the

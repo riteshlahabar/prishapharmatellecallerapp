@@ -304,7 +304,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                       : null,
                   isExpanded: true,
                   decoration: InputDecoration(
-                    labelText: 'Assign to medical rep (optional)',
+                    labelText: 'Assign to MR (optional)',
                     prefixIcon: const Icon(Icons.badge_outlined),
                     errorText: _serverErrors['assigned_mr_id']?.first,
                   ),

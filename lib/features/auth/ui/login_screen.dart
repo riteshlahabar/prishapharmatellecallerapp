@@ -50,7 +50,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         // written for either app, and a rep holding a telecaller account
         // needs to be told it is the wrong app, not the wrong password.
         _error = failure.reason == ApiReason.wrongApp
-            ? 'That account is a medical rep account. Use the MR app.'
+            ? 'That account is an MR account. Use the MR app.'
             : failure.message;
       });
     } on Object catch (error) {

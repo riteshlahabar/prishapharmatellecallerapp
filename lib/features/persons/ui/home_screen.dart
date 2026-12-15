@@ -7,6 +7,7 @@ import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../../calls/domain/call_log.dart';
 import '../../calls/ui/log_call_sheet.dart';
 import '../domain/person.dart';
@@ -114,19 +115,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     );
                   }
 
-                  return ListView.separated(
+                  return PagedListView<Person>(
+                    list: page,
+                    onLoadMore: ref.read(queueProvider.notifier).loadMore,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: page.items.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final person = page.items[index];
-
-                      return _HomeTile(
-                        person: person,
-                        onDial: () => _dial(person),
-                        onLog: () => showLogCallSheet(context, person: person),
-                      );
-                    },
+                    itemBuilder: (context, person) => _HomeTile(
+                      person: person,
+                      onDial: () => _dial(person),
+                      onLog: () => showLogCallSheet(context, person: person),
+                    ),
                   );
                 },
               ),

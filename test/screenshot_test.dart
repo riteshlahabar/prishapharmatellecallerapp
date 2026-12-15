@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:telecaller_app/core/api/api_envelope.dart';
 import 'package:telecaller_app/core/app_theme.dart';
+import 'package:telecaller_app/core/state/paged_list.dart';
 import 'package:telecaller_app/features/auth/domain/app_user.dart';
 import 'package:telecaller_app/features/auth/state/auth_controller.dart';
 import 'package:telecaller_app/features/auth/ui/login_screen.dart';
@@ -63,6 +64,12 @@ CallLog _call({
       followUpOpen: followUp != null,
       followUpDue: due,
     );
+
+/// The queue as one already-loaded page, with no server behind it.
+class _Queue extends Queue {
+  @override
+  Future<PagedList<Person>> build() async => PagedList.of([_queue], keyOf);
+}
 
 final _queue = Paginated<Person>(
   items: [
@@ -293,7 +300,7 @@ void main() {
       ProviderScope(
         overrides: [
           authControllerProvider.overrideWith(_Auth.new),
-          queueProvider.overrideWith((ref) async => _queue),
+          queueProvider.overrideWith(_Queue.new),
           followUpsProvider.overrideWith((ref) async => Paginated.empty()),
         ],
         child: MaterialApp(theme: reviewTheme, home: const HomeScreen()),

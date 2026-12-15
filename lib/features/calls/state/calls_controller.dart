@@ -108,7 +108,9 @@ class CallActions {
   /// Logging a call closes any open call-back on that person server-side and
   /// changes the queue row's `last_call`, so all three views move together.
   void _refreshAll() {
-    _ref.invalidate(queueProvider);
+    // Reload, not invalidate: re-fetches the pages already scrolled through
+    // so the telecaller is not thrown back to the top after every call.
+    _ref.read(queueProvider.notifier).reload();
     _ref.invalidate(followUpsProvider);
     _ref.read(callHistoryProvider.notifier).reload();
   }
