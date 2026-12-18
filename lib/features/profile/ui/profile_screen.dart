@@ -60,13 +60,6 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       const Divider(height: 1),
                       _Row(
-                        icon: Icons.map_outlined,
-                        label: 'Region',
-                        value: user?.regionLabel ?? '—',
-                        colour: AppTheme.tileGreen,
-                      ),
-                      const Divider(height: 1),
-                      _Row(
                         icon: Icons.phone_outlined,
                         label: 'Mobile',
                         value: user?.mobile ?? '—',

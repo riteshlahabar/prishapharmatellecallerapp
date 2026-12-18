@@ -22,10 +22,9 @@ class Assignee {
   /// both role shapes into this one field.
   final List<String> regionNames;
 
-  /// The line under the name in the dropdown: where they work, or a plain
-  /// note that nobody has given them a territory yet.
-  String get subtitle =>
-      regionNames.isEmpty ? 'No region assigned' : regionNames.join(' · ');
+  /// The line under the name in the dropdown: where they work, or empty
+  /// when the server names no territory (region is retired).
+  String get subtitle => regionNames.join(' · ');
 
   factory Assignee.fromJson(Map<String, dynamic> json) => Assignee(
     id: (json['id'] as num?)?.toInt() ?? 0,

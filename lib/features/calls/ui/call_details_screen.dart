@@ -7,6 +7,7 @@ import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/number_picker_sheet.dart';
 import '../domain/call_log.dart';
 import 'log_call_sheet.dart';
 
@@ -41,10 +42,18 @@ class _CallDetailsScreenState extends ConsumerState<CallDetailsScreen> {
   }
 
   Future<void> _dial() async {
-    final ok = await ref.read(dialerProvider).call(_call.personMobile);
+    final number = await chooseNumber(
+      context,
+      name: _call.personName ?? 'client',
+      numbers: _call.personNumbers,
+    );
+
+    if (number == null) return;
+
+    final ok = await ref.read(dialerProvider).call(number);
 
     if (!ok && mounted) {
-      showNotice(context, 'No number for this client.', isError: true);
+      showNotice(context, 'No dialler on this device.', isError: true);
     }
   }
 
@@ -89,7 +98,12 @@ class _CallDetailsScreenState extends ConsumerState<CallDetailsScreen> {
             title: 'The client',
             rows: [
               _Row('Name', _call.personName ?? '—'),
-              _Row('Mobile', _call.personMobile ?? '—'),
+              _Row(
+                'Mobile',
+                _call.personNumbers.isEmpty
+                    ? '—'
+                    : _call.personNumbers.join(', '),
+              ),
               _Row('City', _call.personCity ?? '—'),
             ],
           ),
@@ -296,9 +310,11 @@ class _CallDetailsScreenState extends ConsumerState<CallDetailsScreen> {
       children: [
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: _dial,
+            onPressed: _call.personNumbers.isEmpty ? null : _dial,
             icon: const Icon(Icons.call, size: 18),
-            label: const Text('Call again'),
+            label: Text(
+              _call.personNumbers.isEmpty ? 'No number' : 'Call again',
+            ),
           ),
         ),
         const SizedBox(width: 10),

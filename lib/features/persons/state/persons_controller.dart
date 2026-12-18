@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/api/api_envelope.dart';
 import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/assignee.dart';
 import '../domain/client_type.dart';
 import '../domain/person.dart';
+import 'client_sync_controller.dart';
+import 'local_client_list.dart';
 
 /// What the telecaller is searching the queue for. Empty means the whole
 /// region-scoped list.
@@ -20,32 +21,29 @@ final queueSearchProvider = NotifierProvider<QueueSearch, String>(
   QueueSearch.new,
 );
 
-/// The call queue, re-fetched from page one whenever the search changes and
-/// grown a page at a time as the telecaller scrolls.
+/// The call queue: the telecaller's clients on this phone, narrowed by the
+/// queue's own search box.
 ///
-/// Logging a call changes a row's `last_call`, so the calls controller
-/// [PagedNotifier.reload]s this list rather than trying to patch a row in
-/// place.
-class Queue extends PagedNotifier<Person> {
+/// The same stored copy as [myClientsProvider]. The server answers the same
+/// rows with and without `?mine=1` (PersonController::index), so one copy
+/// serves both screens. Logging a call changes a row's `last_call`, which
+/// reaches this list through the sync the calls controller asks for.
+class Queue extends LocalClientList {
+  @override
+  String get search => ref.read(queueSearchProvider);
+
   @override
   Future<PagedList<Person>> build() {
-    ref.watch(queueSearchProvider);
-    ref.watch(personsRepositoryProvider);
+    ref.listen(queueSearchProvider, (_, _) => searchChanged());
 
-    return loadFirst();
+    return openList();
   }
-
-  @override
-  Future<Paginated<Person>> fetchPage(int page) => ref
-      .read(personsRepositoryProvider)
-      .queue(page: page, search: ref.read(queueSearchProvider));
-
-  @override
-  Object keyOf(Person item) => item.id;
 }
 
 final queueProvider = AsyncNotifierProvider<Queue, PagedList<Person>>(
   Queue.new,
+  // The background check already tries again, so a failure is shown at once.
+  retry: (_, _) => null,
 );
 
 /// What the telecaller is searching My Clients for. Its own notifier, not
@@ -62,30 +60,23 @@ final myClientsSearchProvider = NotifierProvider<MyClientsSearch, String>(
   MyClientsSearch.new,
 );
 
-/// My Clients: the clients this telecaller is the assigned one of,
-/// re-fetched whenever the search changes and paged in as they scroll.
-///
-/// A different question from [queueProvider] — see `PersonsRepository.mine`.
-class MyClients extends PagedNotifier<Person> {
+/// My Clients: the clients this telecaller is the assigned one of, all of
+/// them, from the copy on this phone.
+class MyClients extends LocalClientList {
+  @override
+  String get search => ref.read(myClientsSearchProvider);
+
   @override
   Future<PagedList<Person>> build() {
-    ref.watch(myClientsSearchProvider);
-    ref.watch(personsRepositoryProvider);
+    ref.listen(myClientsSearchProvider, (_, _) => searchChanged());
 
-    return loadFirst();
+    return openList();
   }
-
-  @override
-  Future<Paginated<Person>> fetchPage(int page) => ref
-      .read(personsRepositoryProvider)
-      .mine(page: page, search: ref.read(myClientsSearchProvider));
-
-  @override
-  Object keyOf(Person item) => item.id;
 }
 
 final myClientsProvider = AsyncNotifierProvider<MyClients, PagedList<Person>>(
   MyClients.new,
+  retry: (_, _) => null,
 );
 
 /// The kinds of client the Add Client form may offer. Loaded from the
@@ -100,10 +91,13 @@ final assignableMrsProvider = FutureProvider<List<Assignee>>(
   (ref) => ref.watch(personsRepositoryProvider).assignableMrs(),
 );
 
-/// Everything a new client makes stale, in one place so neither the form nor
-/// a future caller has to remember the list: My Clients gains a row, and the
-/// queue does too when the client lands in a region this telecaller covers.
+/// Fetches what a saved client changed. Both lists read the one stored copy
+/// and follow it, so a single sync refreshes them.
+///
+/// The running app always has a syncer by the time a form can be saved; a
+/// form shown on its own has no list to refresh.
 void invalidateClientLists(WidgetRef ref) {
-  ref.invalidate(myClientsProvider);
-  ref.invalidate(queueProvider);
+  if (!ref.read(clientSyncerProvider.exists)) return;
+
+  ref.read(clientSyncerProvider)?.request().ignore();
 }

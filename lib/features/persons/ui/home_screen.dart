@@ -7,6 +7,7 @@ import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/number_picker_sheet.dart';
 import '../../../core/widgets/paged_list_view.dart';
 import '../../calls/domain/call_log.dart';
 import '../../calls/ui/log_call_sheet.dart';
@@ -32,7 +33,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _dial(Person person) async {
-    final ok = await ref.read(dialerProvider).call(person.mobile);
+    final number = await chooseNumber(
+      context,
+      name: person.name,
+      numbers: person.numbers,
+    );
+
+    if (number == null) return;
+
+    final ok = await ref.read(dialerProvider).call(number);
 
     if (!ok && mounted) {
       showNotice(context, 'No dialler on this device.', isError: true);
@@ -46,7 +55,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       appBar: BrandAppBar(
         title: 'Home',
-        subtitle: 'Clients in the regions you cover',
+        subtitle: 'The clients assigned to you',
         actions: [
           IconButton(
             tooltip: 'Profile',
@@ -63,7 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               controller: _search,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Search your regions',
+                hintText: 'Search clients',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _search.text.isEmpty
                     ? null
@@ -105,10 +114,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         EmptyPanel(
                           icon: Icons.people_outline,
                           title: _search.text.isEmpty
-                              ? 'Nobody in your regions yet'
+                              ? 'No clients yet'
                               : 'No match for "${_search.text}"',
                           message: _search.text.isEmpty
-                              ? 'The admin assigns persons to regions.'
+                              ? 'Clients assigned to you will appear here.'
                               : 'Try a different name.',
                         ),
                       ],

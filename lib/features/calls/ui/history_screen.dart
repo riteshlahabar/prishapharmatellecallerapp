@@ -6,6 +6,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../domain/call_log.dart';
 import '../state/calls_controller.dart';
 import 'log_call_sheet.dart';
@@ -51,12 +52,12 @@ class HistoryScreen extends ConsumerWidget {
               );
             }
 
-            return ListView.separated(
+            return PagedListView<CallLog>(
+              list: page,
+              onLoadMore: ref.read(callHistoryProvider.notifier).loadMore,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              itemCount: page.items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) =>
-                  _HistoryTile(call: page.items[index]),
+              itemBuilder: (context, call) => _HistoryTile(call: call),
             );
           },
         ),

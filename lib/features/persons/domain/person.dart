@@ -21,6 +21,7 @@ class Person {
     required this.type,
     required this.typeLabel,
     this.mobile,
+    this.otherMobiles = const [],
     this.email,
     this.address,
     this.city,
@@ -36,6 +37,16 @@ class Person {
   final String type;
   final String typeLabel;
   final String? mobile;
+
+  /// Up to four numbers beside [mobile], the primary. Empty from a server
+  /// that does not send them yet.
+  final List<String> otherMobiles;
+
+  /// Every number there is, the primary first.
+  List<String> get numbers => [
+    for (final number in [mobile ?? '', ...otherMobiles])
+      if (number.trim().isNotEmpty) number,
+  ];
   final String? email;
   final String? address;
   final String? city;
@@ -56,7 +67,7 @@ class Person {
 
   bool get hasDueFollowUp => lastCall?.followUpDue ?? false;
 
-  bool get canDial => (mobile ?? '').trim().isNotEmpty;
+  bool get canDial => numbers.isNotEmpty;
 
   String get subtitle => [
         typeLabel,
@@ -73,6 +84,9 @@ class Person {
       type: json['type'] as String? ?? '',
       typeLabel: json['type_label'] as String? ?? '',
       mobile: json['mobile'] as String?,
+      otherMobiles: [
+        ...?(json['other_mobiles'] as List?)?.whereType<String>(),
+      ],
       email: json['email'] as String?,
       address: json['address'] as String?,
       city: json['city'] as String?,

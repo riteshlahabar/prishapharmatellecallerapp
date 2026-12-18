@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_envelope.dart';
+import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
 import '../domain/recipient.dart';
 import '../domain/sent_message.dart';
@@ -16,20 +17,24 @@ final recipientsProvider =
   return ref.watch(messagesRepositoryProvider).recipients(personId: personId);
 });
 
-class SentMessages extends AsyncNotifier<Paginated<SentMessage>> {
+/// What this telecaller has sent, paged in as they scroll.
+class SentMessages extends PagedNotifier<SentMessage> {
   @override
-  Future<Paginated<SentMessage>> build() =>
-      ref.watch(messagesRepositoryProvider).sent();
+  Future<PagedList<SentMessage>> build() {
+    ref.watch(messagesRepositoryProvider);
 
-  Future<void> reload() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
-      () => ref.read(messagesRepositoryProvider).sent(),
-    );
+    return loadFirst();
   }
+
+  @override
+  Future<Paginated<SentMessage>> fetchPage(int page) =>
+      ref.read(messagesRepositoryProvider).sent(page: page);
+
+  @override
+  Object keyOf(SentMessage item) => item.id;
 }
 
 final sentMessagesProvider =
-    AsyncNotifierProvider<SentMessages, Paginated<SentMessage>>(
+    AsyncNotifierProvider<SentMessages, PagedList<SentMessage>>(
   SentMessages.new,
 );

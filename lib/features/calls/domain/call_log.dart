@@ -19,6 +19,7 @@ class CallLog {
     this.personId,
     this.personName,
     this.personMobile,
+    this.personOtherMobiles = const [],
     this.personCity,
     this.products = const [],
   });
@@ -40,6 +41,10 @@ class CallLog {
   final int? personId;
   final String? personName;
   final String? personMobile;
+
+  /// Up to four numbers beside [personMobile], the main one. Empty from a
+  /// server that does not send them yet.
+  final List<String> personOtherMobiles;
   final String? personCity;
 
   /// What was discussed, priced as it was when the call was logged.
@@ -68,6 +73,9 @@ class CallLog {
       personId: (person?['id'] as num?)?.toInt(),
       personName: person?['name'] as String?,
       personMobile: person?['mobile'] as String?,
+      personOtherMobiles: [
+        ...?(person?['other_mobiles'] as List?)?.whereType<String>(),
+      ],
       personCity: person?['city'] as String?,
       products: [
         for (final line in (json['products'] as List? ?? const []))
@@ -76,6 +84,12 @@ class CallLog {
       ],
     );
   }
+
+  /// Every number the client has, the main one first.
+  List<String> get personNumbers => [
+    for (final number in [personMobile ?? '', ...personOtherMobiles])
+      if (number.trim().isNotEmpty) number,
+  ];
 
   /// What the lines came to, added up here rather than taken from a total the
   /// server does not send.

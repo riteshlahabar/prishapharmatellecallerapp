@@ -60,6 +60,7 @@ class PersonsRepository {
     required String name,
     required String type,
     required String mobile,
+    List<String>? otherMobiles,
     int? mrId,
     String? email,
     String? city,
@@ -72,6 +73,9 @@ class PersonsRepository {
         'name': name.trim(),
         'type': type,
         'mobile': mobile.trim(),
+        // Left out when the form did not change them: an absent key is
+        // "leave the extra numbers as they are".
+        'other_mobiles': ?otherMobiles,
         // Dropped from the body rather than sent as null when nobody is
         // picked: the field is optional, and leaving it out says so plainest.
         'assigned_mr_id': ?mrId,
@@ -100,6 +104,7 @@ class PersonsRepository {
     required String name,
     required String type,
     required String mobile,
+    List<String>? otherMobiles,
     int? mrId,
     String? email,
     String? city,
@@ -112,6 +117,9 @@ class PersonsRepository {
         'name': name.trim(),
         'type': type,
         'mobile': mobile.trim(),
+        // Left out when the form did not change them: an absent key is
+        // "leave the extra numbers as they are".
+        'other_mobiles': ?otherMobiles,
         // Null, not absent: unassigning the MR is a change the form can make,
         // and an absent key would read as "leave them on it".
         'assigned_mr_id': mrId,

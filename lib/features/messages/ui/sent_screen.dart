@@ -5,6 +5,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/app_time.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../domain/sent_message.dart';
 import '../state/messages_controller.dart';
 import 'send_message_sheet.dart';
@@ -54,12 +55,12 @@ class SentScreen extends ConsumerWidget {
               );
             }
 
-            return ListView.separated(
+            return PagedListView<SentMessage>(
+              list: page,
+              onLoadMore: ref.read(sentMessagesProvider.notifier).loadMore,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              itemCount: page.items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) =>
-                  _SentTile(message: page.items[index]),
+              itemBuilder: (context, message) => _SentTile(message: message),
             );
           },
         ),

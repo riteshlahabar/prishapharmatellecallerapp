@@ -121,9 +121,9 @@ final _queue = Paginated<Person>(
   hasMore: false,
 );
 
-class _FollowUps extends AsyncNotifier<Paginated<CallLog>> {
+class _FollowUps extends FollowUps {
   @override
-  Future<Paginated<CallLog>> build() async => Paginated(
+  Future<PagedList<CallLog>> build() async => PagedList(
         items: [
           _call(
             id: 81,
@@ -143,15 +143,20 @@ class _FollowUps extends AsyncNotifier<Paginated<CallLog>> {
           ),
         ],
         page: 1,
-        lastPage: 1,
         total: 2,
         hasMore: false,
       );
 }
 
+class _NoFollowUps extends FollowUps {
+  @override
+  Future<PagedList<CallLog>> build() async =>
+      PagedList.of([Paginated.empty()], keyOf);
+}
+
 class _History extends CallHistory {
   @override
-  Future<Paginated<CallLog>> build() async => Paginated(
+  Future<PagedList<CallLog>> build() async => PagedList(
         items: [
           _call(
             id: 80,
@@ -168,7 +173,6 @@ class _History extends CallHistory {
           ),
         ],
         page: 1,
-        lastPage: 1,
         total: 2,
         hasMore: false,
       );
@@ -176,7 +180,7 @@ class _History extends CallHistory {
 
 class _Sent extends SentMessages {
   @override
-  Future<Paginated<SentMessage>> build() async => Paginated(
+  Future<PagedList<SentMessage>> build() async => PagedList(
         items: [
           SentMessage(
             id: 18,
@@ -198,7 +202,6 @@ class _Sent extends SentMessages {
           ),
         ],
         page: 1,
-        lastPage: 1,
         total: 2,
         hasMore: false,
       );
@@ -301,7 +304,7 @@ void main() {
         overrides: [
           authControllerProvider.overrideWith(_Auth.new),
           queueProvider.overrideWith(_Queue.new),
-          followUpsProvider.overrideWith((ref) async => Paginated.empty()),
+          followUpsProvider.overrideWith(_NoFollowUps.new),
         ],
         child: MaterialApp(theme: reviewTheme, home: const HomeScreen()),
       ),
@@ -315,8 +318,7 @@ void main() {
       ProviderScope(
         overrides: [
           authControllerProvider.overrideWith(_Auth.new),
-          followUpsProvider
-              .overrideWith((ref) async => await _FollowUps().build()),
+          followUpsProvider.overrideWith(_FollowUps.new),
         ],
         child: MaterialApp(theme: reviewTheme, home: const FollowUpsScreen()),
       ),

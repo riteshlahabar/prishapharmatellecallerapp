@@ -38,6 +38,12 @@ dependencies:
   google_fonts: ^8.2.1
   intl: ^0.20.2
 
+  # The rep's whole client list, kept on the phone in SQLite so it opens at
+  # once and without a signal (lib/core/database). drift is the typed layer
+  # over SQLite; drift_flutter finds the file and opens it off the UI thread.
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+
   # A telecaller's queue is only a queue if a row can be dialled.
   url_launcher: ^6.3.1
 
@@ -46,6 +52,11 @@ dev_dependencies:
     sdk: flutter
 
   flutter_lints: ^6.0.0
+
+  # Writes lib/core/database/app_database.g.dart, which is committed:
+  #   dart run build_runner build
+  drift_dev: ^2.36.0
+  build_runner: ^2.15.1
 
 flutter:
   uses-material-design: true

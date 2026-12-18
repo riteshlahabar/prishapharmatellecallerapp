@@ -6,6 +6,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/number_picker_sheet.dart';
 import '../../../core/widgets/paged_list_view.dart';
 import '../../calls/ui/log_call_sheet.dart';
 import '../domain/person.dart';
@@ -38,7 +39,15 @@ class _MyClientsScreenState extends ConsumerState<MyClientsScreen> {
   }
 
   Future<void> _dial(Person person) async {
-    final ok = await ref.read(dialerProvider).call(person.mobile);
+    final number = await chooseNumber(
+      context,
+      name: person.name,
+      numbers: person.numbers,
+    );
+
+    if (number == null) return;
+
+    final ok = await ref.read(dialerProvider).call(number);
 
     if (!ok && mounted) {
       showNotice(context, 'No dialler on this device.', isError: true);
@@ -220,8 +229,8 @@ class _ClientTile extends StatelessWidget {
               spacing: 12,
               runSpacing: 4,
               children: [
-                if ((client.mobile ?? '').isNotEmpty)
-                  _Fact(icon: Icons.phone_outlined, text: client.mobile!),
+                for (final number in client.numbers)
+                  _Fact(icon: Icons.phone_outlined, text: number),
                 if ((client.regionName ?? '').isNotEmpty)
                   _Fact(icon: Icons.map_outlined, text: client.regionName!),
                 // The other side of the client: who to talk to about it.

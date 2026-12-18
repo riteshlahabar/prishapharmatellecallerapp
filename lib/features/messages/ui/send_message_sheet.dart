@@ -137,7 +137,7 @@ class _SendMessageSheetState extends ConsumerState<_SendMessageSheet> {
                     return const EmptyPanel(
                       icon: Icons.person_off_outlined,
                       title: 'No reps to write to',
-                      message: 'No active MR covers your regions yet.',
+                      message: 'There is no active MR yet.',
                     );
                   }
 

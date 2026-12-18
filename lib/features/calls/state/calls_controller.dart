@@ -1,28 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_envelope.dart';
+import '../../../core/state/paged_list.dart';
 import '../../../core/state/providers.dart';
-import '../../persons/state/persons_controller.dart';
+import '../../persons/state/client_sync_controller.dart';
 import '../../products/domain/product.dart';
 import '../domain/call_log.dart';
 import '../domain/call_status.dart';
 
-/// This telecaller's own call history.
-class CallHistory extends AsyncNotifier<Paginated<CallLog>> {
+/// This telecaller's own call history, paged in as they scroll.
+class CallHistory extends PagedNotifier<CallLog> {
   @override
-  Future<Paginated<CallLog>> build() =>
-      ref.watch(callsRepositoryProvider).history();
+  Future<PagedList<CallLog>> build() {
+    ref.watch(callsRepositoryProvider);
 
-  Future<void> reload() async {
-    state = const AsyncValue.loading();
-    state = await AsyncValue.guard(
-      () => ref.read(callsRepositoryProvider).history(),
-    );
+    return loadFirst();
   }
+
+  @override
+  Future<Paginated<CallLog>> fetchPage(int page) =>
+      ref.read(callsRepositoryProvider).history(page: page);
+
+  @override
+  Object keyOf(CallLog item) => item.id;
 }
 
 final callHistoryProvider =
-    AsyncNotifierProvider<CallHistory, Paginated<CallLog>>(CallHistory.new);
+    AsyncNotifierProvider<CallHistory, PagedList<CallLog>>(CallHistory.new);
 
 /// Whether the follow-up screen is showing only what is due, or everything
 /// still promised.
@@ -37,11 +41,28 @@ final followUpsDueOnlyProvider = NotifierProvider<FollowUpsDueOnly, bool>(
   FollowUpsDueOnly.new,
 );
 
-final followUpsProvider = FutureProvider<Paginated<CallLog>>((ref) {
-  final dueOnly = ref.watch(followUpsDueOnlyProvider);
+/// The promised call-backs, re-fetched when the due/all toggle moves and
+/// paged in as the telecaller scrolls.
+class FollowUps extends PagedNotifier<CallLog> {
+  @override
+  Future<PagedList<CallLog>> build() {
+    ref.watch(followUpsDueOnlyProvider);
+    ref.watch(callsRepositoryProvider);
 
-  return ref.watch(callsRepositoryProvider).followUps(dueOnly: dueOnly);
-});
+    return loadFirst();
+  }
+
+  @override
+  Future<Paginated<CallLog>> fetchPage(int page) => ref
+      .read(callsRepositoryProvider)
+      .followUps(dueOnly: ref.read(followUpsDueOnlyProvider), page: page);
+
+  @override
+  Object keyOf(CallLog item) => item.id;
+}
+
+final followUpsProvider =
+    AsyncNotifierProvider<FollowUps, PagedList<CallLog>>(FollowUps.new);
 
 /// The one place a call is written, so every list that shows the result is
 /// refreshed together and none of them can go stale on their own.
@@ -108,10 +129,11 @@ class CallActions {
   /// Logging a call closes any open call-back on that person server-side and
   /// changes the queue row's `last_call`, so all three views move together.
   void _refreshAll() {
+    // The client lists follow the copy on the phone, so one sync moves them.
+    _ref.read(clientSyncerProvider)?.request().ignore();
     // Reload, not invalidate: re-fetches the pages already scrolled through
     // so the telecaller is not thrown back to the top after every call.
-    _ref.read(queueProvider.notifier).reload();
-    _ref.invalidate(followUpsProvider);
+    _ref.read(followUpsProvider.notifier).reload();
     _ref.read(callHistoryProvider.notifier).reload();
   }
 }

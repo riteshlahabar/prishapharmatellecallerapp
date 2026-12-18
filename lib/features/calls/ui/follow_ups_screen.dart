@@ -6,6 +6,8 @@ import '../../../core/app_time.dart';
 import '../../../core/state/providers.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/brand.dart';
+import '../../../core/widgets/number_picker_sheet.dart';
+import '../../../core/widgets/paged_list_view.dart';
 import '../domain/call_log.dart';
 import '../state/calls_controller.dart';
 
@@ -60,12 +62,12 @@ class FollowUpsScreen extends ConsumerWidget {
               );
             }
 
-            return ListView.separated(
+            return PagedListView<CallLog>(
+              list: page,
+              onLoadMore: ref.read(followUpsProvider.notifier).loadMore,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              itemCount: page.items.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, index) =>
-                  _FollowUpTile(call: page.items[index]),
+              itemBuilder: (context, call) => _FollowUpTile(call: call),
             );
           },
         ),
@@ -100,10 +102,18 @@ class _FollowUpTileState extends ConsumerState<_FollowUpTile> {
   }
 
   Future<void> _dial() async {
-    final ok = await ref.read(dialerProvider).call(widget.call.personMobile);
+    final number = await chooseNumber(
+      context,
+      name: widget.call.personName ?? 'client',
+      numbers: widget.call.personNumbers,
+    );
+
+    if (number == null) return;
+
+    final ok = await ref.read(dialerProvider).call(number);
 
     if (!ok && mounted) {
-      showNotice(context, 'No number for this client.', isError: true);
+      showNotice(context, 'No dialler on this device.', isError: true);
     }
   }
 
@@ -174,9 +184,13 @@ class _FollowUpTileState extends ConsumerState<_FollowUpTile> {
               children: [
                 Expanded(
                   child: TextButton.icon(
-                    onPressed: _busy ? null : _dial,
+                    onPressed: _busy || call.personNumbers.isEmpty
+                        ? null
+                        : _dial,
                     icon: const Icon(Icons.call, size: 18),
-                    label: const Text('Call'),
+                    label: Text(
+                      call.personNumbers.isEmpty ? 'No number' : 'Call',
+                    ),
                   ),
                 ),
                 Expanded(
